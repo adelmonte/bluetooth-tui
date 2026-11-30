@@ -351,37 +351,107 @@ pub enum HelpRow {
     Text(String),
 }
 
+/// Word-wrap `text` to `width` cells. Never returns an empty list.
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut lines = Vec::new();
+    let mut cur = String::new();
+    for word in text.split(' ') {
+        let need = if cur.is_empty() { word.width() } else { cur.width() + 1 + word.width() };
+        if need > width && !cur.is_empty() {
+            lines.push(std::mem::take(&mut cur));
+        }
+        if !cur.is_empty() {
+            cur.push(' ');
+        }
+        cur.push_str(word);
+        // A single word longer than the line is hard-split.
+        while cur.width() > width {
+            let mut head = String::new();
+            for c in cur.chars() {
+                if head.width() + c.to_string().width() > width {
+                    break;
+                }
+                head.push(c);
+            }
+            cur = cur[head.len()..].to_string();
+            lines.push(head);
+        }
+    }
+    if !cur.is_empty() || lines.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
 /// Scrollable help popup. Returns the max scroll so the caller can clamp.
+///
+/// Laid out as a table: keys, the description (wrapped when long), and the
+/// config name used for rebinding, faint, when there's room. Section
+/// headings are a coloured rule.
 pub fn help(f: &mut Frame, area: Rect, theme: &Theme, title: &str, rows: &[HelpRow], scroll: u16) -> u16 {
-    let r = centered(area, 72, area.height.saturating_sub(4).max(10));
+    let key_w = rows.iter().filter_map(|r| if let HelpRow::Key(k, _, _) = r { Some(k.width()) } else { None }).max().unwrap_or(8).min(18);
+    let name_w = rows.iter().filter_map(|r| if let HelpRow::Key(_, _, n) = r { Some(n.width()) } else { None }).max().unwrap_or(0).min(20);
+    let longest = rows.iter().filter_map(|r| if let HelpRow::Key(_, d, _) = r { Some(d.width()) } else { None }).max().unwrap_or(30);
+    // Size the popup to the table, so the columns sit close together.
+    let room = area.width.saturating_sub(10) as usize;
+    let mut show_names = name_w > 0;
+    let fixed = |names: bool| key_w + 3 + if names { name_w + 3 } else { 0 };
+    if room < fixed(true) + 30 {
+        show_names = false;
+    }
+    let desc_w = longest.min(60).min(room.saturating_sub(fixed(show_names))).max(10);
+    let w = fixed(show_names) + desc_w;
+    let r = centered(area, (w as u16 + 6).max(title.width() as u16 + 8), area.height.saturating_sub(2).max(10));
     let inner = popup(f, r, theme, title);
-    let key_w = rows
-        .iter()
-        .filter_map(|r| if let HelpRow::Key(k, _, _) = r { Some(k.width()) } else { None })
-        .max()
-        .unwrap_or(8)
-        .min(28);
+    let body = Rect { x: inner.x + 2, width: inner.width.saturating_sub(4), y: inner.y + 1, height: inner.height.saturating_sub(2) };
+    let w = body.width as usize;
+    // Each section's description column is only as wide as its longest entry.
+    let mut sec_w = vec![0usize; rows.len()];
+    let mut start = 0;
+    for i in 0..=rows.len() {
+        if i == rows.len() || matches!(rows[i], HelpRow::Section(_)) {
+            let m = rows[start..i].iter().filter_map(|r| if let HelpRow::Key(_, d, _) = r { Some(d.width()) } else { None }).max().unwrap_or(0);
+            sec_w[start..i].fill(m.min(desc_w));
+            start = i;
+        }
+    }
     let mut lines: Vec<Line> = Vec::new();
-    for r in rows {
+    for (ri, r) in rows.iter().enumerate() {
+        let desc_w = sec_w[ri];
         match r {
             HelpRow::Section(s) => {
                 if !lines.is_empty() {
                     lines.push(Line::raw(""));
                 }
-                lines.push(Line::from(Span::styled(s.clone(), theme.accent().add_modifier(Modifier::BOLD))));
+                let rule = w.saturating_sub(s.width() + 1);
+                lines.push(Line::from(vec![Span::styled(format!("{s} "), theme.accent()), Span::styled("─".repeat(rule), theme.border(false))]));
             }
-            HelpRow::Key(k, d, n) => lines.push(Line::from(vec![
-                Span::styled(format!("  {:<key_w$}  ", k), theme.key()),
-                Span::styled(d.clone(), theme.text()),
-                Span::styled(if n.is_empty() { String::new() } else { format!("  {n}") }, theme.dim()),
-            ])),
-            HelpRow::Text(t) => lines.push(Line::from(Span::styled(format!("  {t}"), theme.dim()))),
+            HelpRow::Key(k, d, n) => {
+                for (i, part) in wrap(d, desc_w).into_iter().enumerate() {
+                    let key = if i == 0 { truncate(k, key_w) } else { String::new() };
+                    let mut spans = vec![
+                        Span::styled(format!(" {key:<key_w$}  "), theme.accent()),
+                        Span::styled(format!("{part:<desc_w$}"), theme.text()),
+                    ];
+                    if show_names && i == 0 {
+                        spans.push(Span::styled(format!("   {}", truncate(n, name_w)), theme.dim()));
+                    }
+                    lines.push(Line::from(spans));
+                }
+            }
+            HelpRow::Text(t) => {
+                for part in wrap(t, w.saturating_sub(1)) {
+                    lines.push(Line::from(Span::styled(format!(" {part}"), theme.dim())));
+                }
+            }
         }
     }
-    let max_scroll = (lines.len() as u16).saturating_sub(inner.height);
+    let max_scroll = (lines.len() as u16).saturating_sub(body.height);
     let scroll = scroll.min(max_scroll);
-    f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), inner);
-    let foot = " j/k scroll · Esc close ";
+    f.render_widget(Paragraph::new(lines).scroll((scroll, 0)), body);
+    let pos = if max_scroll == 0 { String::new() } else { format!("{}% · ", scroll as usize * 100 / max_scroll as usize) };
+    let foot = format!(" {pos}j/k scroll · Esc close ");
     let fr = Rect::new(r.right().saturating_sub(foot.width() as u16 + 2), r.bottom() - 1, foot.width() as u16, 1);
     f.render_widget(Span::styled(foot, theme.dim()), fr);
     max_scroll
@@ -394,4 +464,16 @@ pub fn empty_state(f: &mut Frame, area: Rect, theme: &Theme, title: &str, body: 
     let h = lines.len() as u16;
     let r = centered(area, area.width.saturating_sub(4), h);
     f.render_widget(Paragraph::new(lines).alignment(Alignment::Center).wrap(Wrap { trim: true }), r);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wraps_on_words() {
+        assert_eq!(wrap("one two three four", 9), vec!["one two", "three", "four"]);
+        assert_eq!(wrap("", 5), vec![String::new()]);
+        assert_eq!(wrap("abcdefghij", 4), vec!["abcd", "efgh", "ij"]);
+    }
 }
