@@ -42,7 +42,7 @@ favorites = []
 # fg = "reset"
 # dim = "gray"
 # border = "darkgray"
-# selection = "darkgray"
+# selection = "reset"   # selected row background; "reset" = no fill
 # ok = "green"
 # warn = "yellow"
 # error = "red"

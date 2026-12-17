@@ -44,7 +44,7 @@ impl Theme {
             fg: Color::Reset,
             dim: Color::Gray,
             border: Color::DarkGray,
-            selection: Color::DarkGray,
+            selection: Color::Reset,
             ok: Color::Green,
             warn: Color::Yellow,
             error: Color::Red,
@@ -152,11 +152,11 @@ impl Theme {
                 Style::default().add_modifier(Modifier::UNDERLINED)
             };
         }
-        let s = Style::default().bg(self.selection);
+        let s = if self.selection == Color::Reset { Style::default() } else { Style::default().bg(self.selection) };
         if focused {
-            s.add_modifier(Modifier::BOLD)
+            s.fg(self.accent).add_modifier(Modifier::BOLD)
         } else {
-            s
+            s.add_modifier(Modifier::BOLD)
         }
     }
     /// Key labels in footers/help.
