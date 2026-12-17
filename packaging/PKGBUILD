@@ -1,6 +1,6 @@
 # Maintainer: adelmonte
 pkgname=bluetooth-tui
-pkgver=0.2.1
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='A modern terminal UI for Bluetooth (BlueZ)'
 arch=('x86_64')
