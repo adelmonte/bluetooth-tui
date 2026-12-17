@@ -42,13 +42,13 @@ impl Theme {
             mono: false,
             accent,
             fg: Color::Reset,
-            dim: Color::Rgb(0x6c, 0x70, 0x86),
-            border: Color::Rgb(0x45, 0x47, 0x5a),
-            selection: Color::Rgb(0x31, 0x32, 0x44),
-            ok: Color::Rgb(0xa6, 0xe3, 0xa1),
-            warn: Color::Rgb(0xf9, 0xe2, 0xaf),
-            error: Color::Rgb(0xf3, 0x8b, 0xa8),
-            info: Color::Rgb(0x89, 0xdc, 0xeb),
+            dim: Color::Gray,
+            border: Color::DarkGray,
+            selection: Color::DarkGray,
+            ok: Color::Green,
+            warn: Color::Yellow,
+            error: Color::Red,
+            info: Color::Cyan,
         }
     }
 

@@ -19,7 +19,7 @@ use crate::ui::palette::{Entry, Palette, PaletteOutcome};
 use crate::ui::theme::Theme;
 use crate::ui::widgets::{ConfirmHit, Level, Toasts};
 
-pub const ACCENT: Color = Color::Rgb(0x89, 0xb4, 0xfa);
+pub const ACCENT: Color = Color::Blue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
