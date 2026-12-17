@@ -10,7 +10,7 @@ depends=('dbus' 'bluez' 'gcc-libs' 'glibc')
 makedepends=('cargo')
 optdepends=('bluez-utils: bluetoothctl')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('496266f603070590e9d78baad6ad46395c2d37fa5d58fe9d13be9a0f6d86d723')
+sha256sums=('06896b9bf5a835498a23deaecbe423ada36e95d20739ff99aef265aa641c3499')
 options=('!lto')
 
 prepare() {
